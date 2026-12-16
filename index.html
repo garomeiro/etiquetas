@@ -11,8 +11,27 @@ h1{font-size:22px;margin:0 0 4px}
 .sub{color:#555;font-size:13px;margin-bottom:16px}
 .card{background:#fff;border:1px solid #ddd;border-radius:10px;padding:16px;margin-bottom:16px}
 .card h2{font-size:16px;margin:0 0 12px}
-.grid{display:grid;grid-template-columns:150px 1fr 130px;gap:10px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.grid{display:grid;grid-template-columns:150px 1fr 130px;gap:10px;align-items:end}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;align-items:end}
+.grid label,.grid2 label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.combo{position:relative}
+.combo input{padding-right:34px}
+.combo .arrow{position:absolute;right:1px;top:1px;bottom:1px;width:32px;border:0;border-radius:0 6px 6px 0;background:transparent;font-size:12px;color:#333;padding:0}
+.dd{display:none;position:absolute;left:0;right:0;top:calc(100% + 2px);background:#fff;border:1px solid #bbb;border-radius:6px;max-height:260px;overflow:auto;z-index:50;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.dd.open{display:block}
+.dd div{padding:8px 10px;font-size:14px;cursor:pointer}
+.dd div.on,.dd div:hover{background:#e6edf8}
+.dd .nada{color:#777;cursor:default}.dd .nada:hover{background:#fff}
+.obsm{display:inline-flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:6px;font-size:13px;color:#4a3800;background:#fff8e1;border:1px solid #ecd9a0;border-radius:6px;padding:5px 10px}
+.mtit{font-size:12px;color:#444;margin-top:14px}
+.obsm label{display:flex;align-items:center;gap:5px;margin:0;font-size:13px;color:#111;cursor:pointer}
+.obsm input{width:16px;height:16px}
+details.card>summary{font-size:16px;font-weight:bold;cursor:pointer;list-style:none}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::before{content:"▸ ";color:#555}
+details.card[open]>summary::before{content:"▾ "}
+details.card[open]>summary{margin-bottom:12px}
+.rodape{text-align:center;font-size:12px;color:#666;padding:6px 0 18px;line-height:1.7}
 label{font-size:12px;color:#444;display:block;margin-bottom:3px}
 input[type=text]{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font-size:14px;text-transform:uppercase}
 .meals{display:flex;gap:18px;margin-top:12px;flex-wrap:wrap;font-size:14px}
@@ -84,16 +103,18 @@ textarea{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font-siz
   <div class="card">
     <h2 id="formtitle">Adicionar paciente</h2>
     <div class="grid">
-      <div><label for="leito">Leito (pode ficar em branco)</label><input type="text" id="leito"></div>
+      <div><label for="leito">Leito (opcional)</label><input type="text" id="leito"></div>
       <div><label for="nome">Nome completo</label><input type="text" id="nome"></div>
       <div><label for="dn">Data de nasc.</label><input type="text" id="dn" placeholder="21/06/1967" maxlength="10"></div>
     </div>
     <div class="grid2">
-      <div><label for="dieta">Dieta (escolha na lista ou digite)</label><input type="text" id="dieta" list="dietas" placeholder="Clique para ver a lista"><datalist id="dietas"></datalist></div>
-      <div><label for="alergia">Alergias e intolerâncias (em branco sai NÃO INFORMADO)</label><input type="text" id="alergia" placeholder="NEGA / SEM LACTOSE"></div>
+      <div><label for="dieta">Dieta (escolha na lista ou digite)</label><div class="combo"><input type="text" id="dieta" autocomplete="off" placeholder="Clique para ver a lista"><button type="button" class="arrow" id="dietaarrow" tabindex="-1" aria-label="Abrir lista de dietas">▼</button><div class="dd" id="dietadd"></div></div></div>
+      <div><label for="alergia">Alergias e intolerâncias (em branco sai NÃO INFORMADO)</label><input type="text" id="alergia" autocomplete="off" placeholder="NEGA / SEM LACTOSE"></div>
     </div>
-    <div style="margin-top:10px"><label for="obs">Observação (opcional, sai na etiqueta do paciente)</label><input type="text" id="obs" maxlength="45" placeholder="JEJUM ATÉ 12H"></div>
-    <div class="meals" id="mealsbox"></div>
+    <div style="margin-top:10px"><label for="obs">Observação (opcional, sai na etiqueta do paciente)</label><input type="text" id="obs" maxlength="45" autocomplete="off" placeholder="JEJUM ATÉ 12H">
+      <div class="obsm"><span>A observação sai em:</span><span id="obsmbox" style="display:contents"></span></div></div>
+    <div class="mtit">Refeições que o paciente vai receber:</div>
+    <div class="meals" id="mealsbox" style="margin-top:6px"></div>
     <div class="err" id="err"></div>
     <div class="btns">
       <button class="pri" id="save">Adicionar paciente</button>
@@ -120,12 +141,12 @@ textarea{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font-siz
     </div>
   </div>
 
-  <div class="card">
-    <h2>Lista de dietas</h2>
+  <details class="card" id="dietacard">
+    <summary>Lista de dietas (clique para editar)</summary>
     <label for="dietalist">Uma dieta por linha. Essa é a lista que aparece no campo Dieta.</label>
     <textarea id="dietalist" rows="7"></textarea>
     <div class="btns"><button id="savediet">Salvar lista de dietas</button><span id="dietok" class="hint" style="margin:0;align-self:center"></span></div>
-  </div>
+  </details>
 
   <div class="card">
     <h2>Ajustes de impressão (configurar uma vez)</h2>
@@ -157,10 +178,14 @@ textarea{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font-siz
     <div class="count" id="count">Escolha acima o que imprimir.</div>
     <div id="preview"></div>
   </div>
+
+  <div class="rodape">Versão <span id="versao"></span> · Última atualização: <span id="atualizado"></span><br>Idealizado e criado por Nutricionista Gabriel Romeiro, com auxílio de I.A.</div>
 </div>
 
 <script>
+const VERSAO="1.1",ATUALIZADO="16/12/2026";
 const MEALS=["CAFÉ DA MANHÃ","ALMOÇO","LANCHE DA TARDE","JANTAR"];
+const SHORT=MEALS.map(m=>m.split(" ")[0]);
 const KEY="etiquetas_pacientes_v1",CKEY="etiquetas_ajuste_v1";
 let cfg={rot:"0",dx:0,dy:0,pw:108,ml:3};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(CKEY))||{})}catch(e){}
@@ -174,6 +199,11 @@ function load(){try{pts=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){pts=[
 function store(){try{localStorage.setItem(KEY,JSON.stringify(pts))}catch(e){}}
 
 $("mealsbox").innerHTML=MEALS.map((m,i)=>`<label><input type="checkbox" id="m${i}">${m}</label>`).join("");
+$("obsmbox").innerHTML=MEALS.map((m,i)=>`<label><input type="checkbox" id="o${i}" checked>${SHORT[i]}</label>`).join("");
+$("versao").textContent=VERSAO;$("atualizado").textContent=ATUALIZADO;
+// a observação vale para quais refeições (pacientes antigos, sem essa info, = todas)
+function obsOn(p,i){return !!p.obs&&(!p.obsM||!!p.obsM[i])}
+function obsTag(p){if(!p.obs)return"";const m=p.obsM||MEALS.map(()=>true);return m.every(x=>x)?"":" ("+SHORT.filter((s,i)=>m[i]).join(", ")+")"}
 $("printbtns").innerHTML=MEALS.map((m,i)=>`<button class="pri" data-m="${i}">Imprimir ${m}</button>`).join("")+`<button data-m="all">Imprimir todas, por paciente</button>`;
 
 $("dn").addEventListener("input",e=>{let v=e.target.value.replace(/\D/g,"").slice(0,8);
@@ -181,14 +211,15 @@ $("dn").addEventListener("input",e=>{let v=e.target.value.replace(/\D/g,"").slic
 ["leito","nome","dn"].forEach(id=>$(id).addEventListener("input",()=>$("err").textContent=""));
 
 function resetForm(){["leito","nome","dn","dieta","alergia","obs"].forEach(id=>$(id).value="");
-  MEALS.forEach((m,i)=>$("m"+i).checked=false);editId=null;
+  MEALS.forEach((m,i)=>{$("m"+i).checked=false;$("o"+i).checked=true});editId=null;closeDD();
   $("save").textContent="Adicionar paciente";$("formtitle").textContent="Adicionar paciente";$("cancel").style.display="none";$("err").textContent="";}
 
 $("save").onclick=()=>{
-  const p={leito:up($("leito").value),nome:up($("nome").value),dn:$("dn").value.trim(),dieta:up($("dieta").value),alergia:up($("alergia").value),obs:up($("obs").value),meals:MEALS.map((m,i)=>$("m"+i).checked)};
+  const p={leito:up($("leito").value),nome:up($("nome").value),dn:$("dn").value.trim(),dieta:up($("dieta").value),alergia:up($("alergia").value),obs:up($("obs").value),obsM:MEALS.map((m,i)=>$("o"+i).checked),meals:MEALS.map((m,i)=>$("m"+i).checked)};
     if(p.nome.split(" ").length<2){$("err").textContent="Preencha o nome completo.";$("nome").focus();return}
   if(!/^\d{2}\/\d{2}\/\d{4}$/.test(p.dn)){$("err").textContent="Preencha a data de nascimento (dd/mm/aaaa).";$("dn").focus();return}
   if(!p.meals.some(x=>x)){$("err").textContent="Marque pelo menos uma refeição.";return}
+  if(p.obs&&!p.obsM.some(x=>x)){$("err").textContent="Marque em qual refeição a observação deve sair.";return}
   if(editId){const i=pts.findIndex(x=>x.id===editId);p.id=editId;pts[i]=p}
   else{p.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);pts.push(p)}
   store();resetForm();render();$("leito").focus();
@@ -202,13 +233,13 @@ function lt(p){return p.leito?esc(p.leito):"________"}
 function render(){
   if(!pts.length){$("list").innerHTML='<div class="empty">Nenhum paciente na lista.</div>';return}
   $("list").innerHTML=`<table><tr><th>Leito</th><th>Nome</th><th>DN</th><th>Dieta</th><th>Alergia</th>${MEALS.map(m=>`<th class="c">${m.split(" ")[0]}</th>`).join("")}<th></th></tr>`+
-   sorted().map(p=>`<tr><td><b>${p.leito?esc(p.leito):'<span style="color:#a32d2d">sem leito</span>'}</b></td><td>${esc(p.nome)}${p.obs?`<div style="font-size:11px;color:#854f0b">OBS: ${esc(p.obs)}</div>`:""}</td><td>${esc(p.dn)}</td><td>${esc(p.dieta||"—")}</td><td>${esc(p.alergia||"NÃO INFORMADO")}</td>`+
+   sorted().map(p=>`<tr><td><b>${p.leito?esc(p.leito):'<span style="color:#a32d2d">sem leito</span>'}</b></td><td>${esc(p.nome)}${p.obs?`<div style="font-size:11px;color:#854f0b">OBS${obsTag(p)}: ${esc(p.obs)}</div>`:""}</td><td>${esc(p.dn)}</td><td>${esc(p.dieta||"—")}</td><td>${esc(p.alergia||"NÃO INFORMADO")}</td>`+
    p.meals.map(x=>`<td class="c">${x?'<span class="ok">✔</span>':""}</td>`).join("")+
    `<td style="white-space:nowrap"><button data-pr="${p.id}">Imprimir</button> <button data-ed="${p.id}">Editar</button> <button class="del" data-rm="${p.id}">Alta</button></td></tr>`).join("")+`</table>`;
 }
 $("list").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
   if(b.dataset.ed){const p=pts.find(x=>x.id===b.dataset.ed);editId=p.id;
-    ["leito","nome","dn","dieta","alergia","obs"].forEach(k=>$(k).value=p[k]||"");MEALS.forEach((m,i)=>$("m"+i).checked=p.meals[i]);
+    ["leito","nome","dn","dieta","alergia","obs"].forEach(k=>$(k).value=p[k]||"");MEALS.forEach((m,i)=>{$("m"+i).checked=p.meals[i];$("o"+i).checked=p.obsM?!!p.obsM[i]:true});
     $("save").textContent="Salvar alterações";$("formtitle").textContent="Editar paciente";$("cancel").style.display="";window.scrollTo({top:0,behavior:"smooth"});}
   if(b.dataset.rm){const p=pts.find(x=>x.id===b.dataset.rm);if(confirm("Dar alta e remover "+p.nome+" da lista?")){pts=pts.filter(x=>x.id!==p.id);store();if(editId===p.id)resetForm();render();}}
   if(b.dataset.pr){const p=pts.find(x=>x.id===b.dataset.pr);build(mealOrder().filter(i=>p.meals[i]).map(i=>[p,i]));}
@@ -231,7 +262,7 @@ function label(p,i,t){const d=dataTxt(i);
     <div class="l s75">DN: ${esc(p.dn)}</div>
     <div class="l s10 b keep">LEITO: ${lt(p)}</div>
     <div class="l s85 b">DIETA: ${esc(p.dieta||"NÃO INFORMADA")}</div>
-    <div class="l inv s8">ALERGIA: ${esc(p.alergia||"NÃO INFORMADO")}</div>${p.obs?`<div class="l inv s8">OBS: ${esc(p.obs)}</div>`:""}
+    <div class="l inv s8">ALERGIA: ${esc(p.alergia||"NÃO INFORMADO")}</div>${obsOn(p,i)?`<div class="l inv s8">OBS: ${esc(p.obs)}</div>`:""}
     <div class="s85 b">${MEALS[i]}<span class="dt">${d}</span></div></div></div></div>`}
 
 function applyCfg(){
@@ -270,8 +301,29 @@ $("printbtns").addEventListener("click",e=>{const b=e.target.closest("button");i
 const DKEY="etiquetas_dietas_v1",OKEY="etiquetas_opcoes_v1";
 const DEF_DIETAS=["NORMAL","BRANDA","PASTOSA","LÍQUIDA","LÍQUIDA RESTRITA","PARA DIABÉTICO","HIPOSSÓDICA","HIPOSSÓDICA E PARA DIABÉTICO","HIPOGORDUROSA","VEGETARIANA"];
 let dietas=DEF_DIETAS;try{dietas=JSON.parse(localStorage.getItem(DKEY))||DEF_DIETAS}catch(e){}
-function fillDietas(){$("dietas").innerHTML=dietas.map(d=>`<option value="${esc(d)}">`).join("");$("dietalist").value=dietas.join("\n")}
-$("savediet").onclick=()=>{dietas=$("dietalist").value.split("\n").map(up).filter(Boolean);try{localStorage.setItem(DKEY,JSON.stringify(dietas))}catch(e){};fillDietas();$("dietok").textContent="Lista salva.";setTimeout(()=>$("dietok").textContent="",2500)};
+function fillDietas(){$("dietalist").value=dietas.join("\n")}
+// lista de dietas própria (no lugar do datalist do Chrome, que filtrava pelo texto e às vezes não abria)
+const semAc=s=>up(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+let ddIdx=-1,ddItems=[];
+function openDD(todas){const q=todas?"":semAc($("dieta").value);
+  ddItems=dietas.filter(d=>!q||semAc(d).includes(q));ddIdx=-1;
+  $("dietadd").innerHTML=ddItems.length?ddItems.map((d,k)=>`<div data-k="${k}">${esc(d)}</div>`).join(""):'<div class="nada">Nenhuma dieta da lista com esse texto (pode deixar digitado assim).</div>';
+  $("dietadd").classList.add("open")}
+function closeDD(){$("dietadd").classList.remove("open");ddIdx=-1}
+function pickDD(k){$("dieta").value=ddItems[k];closeDD()}
+function markDD(){[...$("dietadd").querySelectorAll("[data-k]")].forEach((el,k)=>{el.classList.toggle("on",k===ddIdx);if(k===ddIdx)el.scrollIntoView({block:"nearest"})})}
+$("dieta").addEventListener("focus",()=>openDD(true));
+$("dieta").addEventListener("click",()=>{if(!$("dietadd").classList.contains("open"))openDD(true)});
+$("dieta").addEventListener("input",()=>openDD(false));
+$("dieta").addEventListener("blur",()=>setTimeout(closeDD,120));
+$("dieta").addEventListener("keydown",e=>{const open=$("dietadd").classList.contains("open");
+  if(e.key==="ArrowDown"){e.preventDefault();if(!open)openDD(true);ddIdx=Math.min(ddIdx+1,ddItems.length-1);markDD()}
+  else if(e.key==="ArrowUp"){e.preventDefault();ddIdx=Math.max(ddIdx-1,0);markDD()}
+  else if(e.key==="Enter"&&open&&ddIdx>=0){e.preventDefault();pickDD(ddIdx)}
+  else if(e.key==="Escape"||e.key==="Tab")closeDD()});
+$("dietaarrow").addEventListener("mousedown",e=>{e.preventDefault();if($("dietadd").classList.contains("open"))closeDD();else{$("dieta").focus();openDD(true)}});
+$("dietadd").addEventListener("mousedown",e=>{e.preventDefault();const el=e.target.closest("[data-k]");if(el)pickDD(+el.dataset.k)});
+$("savediet").onclick=()=>{dietas=$("dietalist").value.split("\n").map(up).filter(Boolean);try{localStorage.setItem(DKEY,JSON.stringify(dietas))}catch(e){};fillDietas();$("dietok").textContent="Lista salva ("+dietas.length+" dietas).";setTimeout(()=>$("dietok").textContent="",2500)};
 fillDietas();
 let opt={cafeAmanha:true};try{Object.assign(opt,JSON.parse(localStorage.getItem(OKEY))||{})}catch(e){}
 $("cafeamanha").checked=opt.cafeAmanha;
@@ -286,7 +338,7 @@ $("mapa").onclick=()=>{
     h+=`<h3>${m} — ${dataTxt(i)} (${l.length})</h3>`;
     if(!l.length){h+=`<div class="vazio">Nenhum paciente.</div>`;return}
     h+=`<table><tr><th style="width:12mm">Leito</th><th>Paciente</th><th style="width:22mm">DN</th><th>Dieta</th><th>Alergias / intol.</th><th>Obs.</th><th class="ck">Conferido</th></tr>`+
-      l.map(p=>`<tr><td><b>${p.leito?esc(p.leito):'<span style="color:#a32d2d">sem leito</span>'}</b></td><td>${esc(p.nome)}</td><td>${esc(p.dn)}</td><td>${esc(p.dieta||"NÃO INFORMADA")}</td><td class="al">${esc(p.alergia||"NÃO INFORMADO")}</td><td>${esc(p.obs||"")}</td><td class="ck">☐</td></tr>`).join("")+`</table>`});
+      l.map(p=>`<tr><td><b>${p.leito?esc(p.leito):'<span style="color:#a32d2d">sem leito</span>'}</b></td><td>${esc(p.nome)}</td><td>${esc(p.dn)}</td><td>${esc(p.dieta||"NÃO INFORMADA")}</td><td class="al">${esc(p.alergia||"NÃO INFORMADO")}</td><td>${obsOn(p,i)?esc(p.obs):""}</td><td class="ck">☐</td></tr>`).join("")+`</table>`});
   $("maparea").innerHTML=h;
   const saved=dyn.textContent;
   dyn.textContent="@media print{@page{size:A4 portrait;margin:12mm}}";
