@@ -90,6 +90,14 @@ td.c,th.c{text-align:center}
   .pg .etq{position:absolute;left:0;top:0;transform-origin:0 0}
   .card{border:0;padding:0;margin:0;border-radius:0}
 }
+.xwrap{position:relative;display:inline-block}
+.xmenu{display:none;position:absolute;right:0;top:calc(100% + 3px);background:#fff;border:1px solid #bbb;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.15);z-index:40;padding:4px;min-width:190px}
+.xmenu.open{display:block}
+.xmenu button{display:block;width:100%;text-align:left;border:0;padding:8px 10px}
+.xmenu button:hover{background:#e4ebe2;filter:none}
+.ac2box{width:18px;height:18px;cursor:pointer}
+.ac2f{display:flex;align-items:center;gap:6px;font-size:14px;color:#111;margin:12px 0 0;cursor:pointer}
+.ac2f input{width:18px;height:18px}
 #maparea{display:none}
 .mapa h1{font-size:16pt;margin:0 0 2mm}.mapa .msub{font-size:9pt;color:#333;margin-bottom:4mm}
 .mapa h3{font-size:12pt;margin:5mm 0 1.5mm;background:#000;color:#fff;padding:1mm 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -122,6 +130,7 @@ textarea{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font-siz
       <div class="obsm"><span>A observação sai em:</span><span id="obsmbox" style="display:contents"></span></div></div>
     <div class="mtit">Refeições que o paciente vai receber:</div>
     <div class="meals" id="mealsbox" style="margin-top:6px"></div>
+    <label class="ac2f"><input type="checkbox" id="ac2">Paciente com 2 acompanhantes (2 AC.)</label>
     <div class="err" id="err"></div>
     <div class="btns">
       <button class="pri" id="save">Adicionar paciente</button>
@@ -137,7 +146,7 @@ textarea{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font-siz
 
   <div class="card">
     <h2>Imprimir</h2>
-    <div class="hint" style="margin:0 0 10px">Os botões de refeição imprimem aquela refeição de todos os pacientes. "Todas, por paciente" imprime paciente por paciente, em ordem de leito, com as refeições em sequência (almoço, lanche, jantar e o café do dia seguinte por último).</div>
+    <div class="hint" style="margin:0 0 10px">Os botões de refeição imprimem aquela refeição de todos os pacientes. "Todas, por paciente" imprime paciente por paciente, em ordem de leito, com as refeições em sequência (almoço, lanche, jantar e o café do dia seguinte por último). Pacientes com 2 AC. saem com duas etiquetas por refeição (a do acompanhante 2 primeiro). Desjejum e colação: botão "Extra" na lista de pacientes.</div>
     <div class="date"><label for="data" style="margin:0;font-size:14px;color:#111">Data nas etiquetas:</label><input type="date" id="data"></div>
     <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:#111;margin:0 0 12px;cursor:pointer"><input type="checkbox" id="cafeamanha" style="width:18px;height:18px">Café da manhã sai com a data do dia seguinte <span id="cafedata" style="color:#555"></span></label>
     <div class="printrow" id="printbtns"></div>
@@ -146,6 +155,14 @@ textarea{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font-siz
       <b>Importante:</b> quando abrir a janela de impressão do Chrome, aperte <b>Ctrl + Shift + P</b> (ou clique em "Imprimir utilizando caixa de diálogo do sistema").<br>
       Na janela do Windows, escolha <b>PTO-ETIQUETA-COPA</b> e clique em <b>Imprimir</b>. Pela janela normal do Chrome a etiqueta sai girada.
     </div>
+  </div>
+
+  <div id="maparea" class="mapa"></div>
+
+  <div class="card" id="printarea">
+    <h2>Pré-visualização</h2>
+    <div class="count" id="count">Escolha acima o que imprimir.</div>
+    <div id="preview"></div>
   </div>
 
   <details class="card" id="dietacard">
@@ -178,21 +195,16 @@ textarea{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font-siz
     <div class="hint">A etiqueta de teste imprime uma moldura em volta de cada lado. Ajuste até as molduras ficarem dentro das duas etiquetas do rolo. Os ajustes ficam salvos.</div>
   </details>
 
-  <div id="maparea" class="mapa"></div>
-
-  <div class="card" id="printarea">
-    <h2>Pré-visualização</h2>
-    <div class="count" id="count">Escolha acima o que imprimir.</div>
-    <div id="preview"></div>
-  </div>
-
   <div class="rodape">Versão <span id="versao"></span> · Última atualização: <span id="atualizado"></span><br>Idealizado e criado por Nutricionista Gabriel Romeiro, com auxílio de I.A.</div>
 </div>
 
 <script>
-const VERSAO="1.2",ATUALIZADO="18/12/2026";
+const VERSAO="2.0",ATUALIZADO="21/12/2026";
 const MEALS=["CAFÉ DA MANHÃ","ALMOÇO","LANCHE DA TARDE","JANTAR"];
 const SHORT=MEALS.map(m=>m.split(" ")[0]);
+const EXTRAS=["DESJEJUM","COLAÇÃO"]; // refeições ocasionais, só do paciente, impressas pelo botão Extra
+// paciente com 2 AC.: etiqueta do acompanhante 2 (lado do paciente em branco) antes da normal
+function exp(p,i){return p.ac2?[[p,i,"ac2"],[p,i,"ac1"]]:[[p,i]]}
 const KEY="etiquetas_pacientes_v1",CKEY="etiquetas_ajuste_v1";
 let cfg={rot:"0",dx:0,dy:0,pw:108,ml:3};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(CKEY))||{})}catch(e){}
@@ -209,7 +221,7 @@ $("mealsbox").innerHTML=MEALS.map((m,i)=>`<label><input type="checkbox" id="m${i
 $("obsmbox").innerHTML=MEALS.map((m,i)=>`<label><input type="checkbox" id="o${i}" checked>${SHORT[i]}</label>`).join("");
 $("versao").textContent=VERSAO;$("atualizado").textContent=ATUALIZADO;
 // a observação vale para quais refeições (pacientes antigos, sem essa info, = todas)
-function obsOn(p,i){return !!p.obs&&(!p.obsM||!!p.obsM[i])}
+function obsOn(p,i){return !!p.obs&&(typeof i==="string"||!p.obsM||!!p.obsM[i])}
 function obsTag(p){if(!p.obs)return"";const m=p.obsM||MEALS.map(()=>true);return m.every(x=>x)?"":" ("+SHORT.filter((s,i)=>m[i]).join(", ")+")"}
 $("printbtns").innerHTML=MEALS.map((m,i)=>`<button class="pri" data-m="${i}">Imprimir ${m}</button>`).join("")+`<button data-m="all">Imprimir todas, por paciente</button>`;
 
@@ -217,12 +229,12 @@ $("dn").addEventListener("input",e=>{let v=e.target.value.replace(/\D/g,"").slic
   if(v.length>4)v=v.slice(0,2)+"/"+v.slice(2,4)+"/"+v.slice(4);else if(v.length>2)v=v.slice(0,2)+"/"+v.slice(2);e.target.value=v;});
 ["leito","nome","dn"].forEach(id=>$(id).addEventListener("input",()=>$("err").textContent=""));
 
-function resetForm(){["leito","nome","dn","dieta","alergia","obs"].forEach(id=>$(id).value="");
+function resetForm(){["leito","nome","dn","dieta","alergia","obs"].forEach(id=>$(id).value="");$("ac2").checked=false;
   MEALS.forEach((m,i)=>{$("m"+i).checked=false;$("o"+i).checked=true});editId=null;closeDD();
   $("save").textContent="Adicionar paciente";$("formtitle").textContent="Adicionar paciente";$("cancel").style.display="none";$("err").textContent="";}
 
 $("save").onclick=()=>{
-  const p={leito:up($("leito").value),nome:up($("nome").value),dn:$("dn").value.trim(),dieta:up($("dieta").value),alergia:up($("alergia").value),obs:up($("obs").value),obsM:MEALS.map((m,i)=>$("o"+i).checked),meals:MEALS.map((m,i)=>$("m"+i).checked)};
+  const p={leito:up($("leito").value),nome:up($("nome").value),dn:$("dn").value.trim(),dieta:up($("dieta").value),alergia:up($("alergia").value),obs:up($("obs").value),obsM:MEALS.map((m,i)=>$("o"+i).checked),meals:MEALS.map((m,i)=>$("m"+i).checked),ac2:$("ac2").checked};
     if(p.nome.split(" ").length<2){$("err").textContent="Preencha o nome completo.";$("nome").focus();return}
   if(!/^\d{2}\/\d{2}\/\d{4}$/.test(p.dn)){$("err").textContent="Preencha a data de nascimento (dd/mm/aaaa).";$("dn").focus();return}
   if(!p.meals.some(x=>x)){$("err").textContent="Marque pelo menos uma refeição.";return}
@@ -239,17 +251,24 @@ function lt(p){return p.leito?esc(p.leito):"________"}
 
 function render(){
   if(!pts.length){$("list").innerHTML='<div class="empty">Nenhum paciente na lista.</div>';return}
-  $("list").innerHTML=`<table><tr><th>Leito</th><th>Nome</th><th>DN</th><th>Dieta</th><th>Alergia</th>${MEALS.map(m=>`<th class="c">${m.split(" ")[0]}</th>`).join("")}<th></th></tr>`+
+  $("list").innerHTML=`<table><tr><th>Leito</th><th>Nome</th><th>DN</th><th>Dieta</th><th>Alergia</th>${MEALS.map(m=>`<th class="c">${m.split(" ")[0]}</th>`).join("")}<th class="c">2 AC.</th><th></th></tr>`+
    sorted().map(p=>`<tr><td><b>${p.leito?esc(p.leito):'<span style="color:#a32d2d">sem leito</span>'}</b></td><td>${esc(p.nome)}${p.obs?`<div style="font-size:11px;color:#854f0b">OBS${obsTag(p)}: ${esc(p.obs)}</div>`:""}</td><td>${esc(p.dn)}</td><td>${esc(p.dieta||"—")}</td><td>${esc(p.alergia||"NÃO INFORMADO")}</td>`+
    p.meals.map(x=>`<td class="c">${x?'<span class="ok">✔</span>':""}</td>`).join("")+
-   `<td style="white-space:nowrap"><button data-pr="${p.id}">Imprimir</button> <button data-ed="${p.id}">Editar</button> <button class="del" data-rm="${p.id}">Alta</button></td></tr>`).join("")+`</table>`;
+   `<td class="c"><input type="checkbox" class="ac2box" data-ac2="${p.id}"${p.ac2?" checked":""} title="2 acompanhantes"></td>`+
+   `<td style="white-space:nowrap"><button data-pr="${p.id}">Imprimir</button> <span class="xwrap"><button data-xt="${p.id}">Extra ▾</button><div class="xmenu">${EXTRAS.map(x=>`<button data-xp="${p.id}" data-xm="${x}">Imprimir ${x}</button>`).join("")}</div></span> <button data-ed="${p.id}">Editar</button> <button class="del" data-rm="${p.id}">Alta</button></td></tr>`).join("")+`</table>`;
 }
+$("list").addEventListener("change",e=>{const c=e.target.closest("[data-ac2]");if(!c)return;
+  const p=pts.find(x=>x.id===c.dataset.ac2);p.ac2=c.checked;store();if(editId===p.id)$("ac2").checked=c.checked});
+function closeX(){document.querySelectorAll(".xmenu.open").forEach(m=>m.classList.remove("open"))}
+document.addEventListener("click",e=>{if(!e.target.closest(".xwrap"))closeX()});
 $("list").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.xt){const m=b.nextElementSibling,ab=m.classList.contains("open");closeX();if(!ab)m.classList.add("open");return}
+  if(b.dataset.xp){closeX();const p=pts.find(x=>x.id===b.dataset.xp);build([[p,b.dataset.xm]]);return}
   if(b.dataset.ed){const p=pts.find(x=>x.id===b.dataset.ed);editId=p.id;
-    ["leito","nome","dn","dieta","alergia","obs"].forEach(k=>$(k).value=p[k]||"");MEALS.forEach((m,i)=>{$("m"+i).checked=p.meals[i];$("o"+i).checked=p.obsM?!!p.obsM[i]:true});
+    ["leito","nome","dn","dieta","alergia","obs"].forEach(k=>$(k).value=p[k]||"");$("ac2").checked=!!p.ac2;MEALS.forEach((m,i)=>{$("m"+i).checked=p.meals[i];$("o"+i).checked=p.obsM?!!p.obsM[i]:true});
     $("save").textContent="Salvar alterações";$("formtitle").textContent="Editar paciente";$("cancel").style.display="";window.scrollTo({top:0,behavior:"smooth"});}
   if(b.dataset.rm){const p=pts.find(x=>x.id===b.dataset.rm);if(confirm("Dar alta e remover "+p.nome+" da lista?")){pts=pts.filter(x=>x.id!==p.id);store();if(editId===p.id)resetForm();render();}}
-  if(b.dataset.pr){const p=pts.find(x=>x.id===b.dataset.pr);build(mealOrder().filter(i=>p.meals[i]).map(i=>[p,i]));}
+  if(b.dataset.pr){const p=pts.find(x=>x.id===b.dataset.pr);build(mealOrder().filter(i=>p.meals[i]).flatMap(i=>exp(p,i)));}
 });
 
 function mealOrder(){return $("cafeamanha").checked?[1,2,3,0]:[0,1,2,3]}
@@ -258,19 +277,22 @@ function baseDate(){const v=$("data").value;if(!v)return null;const[y,m,d]=v.spl
 function dataTxt(i){const b=baseDate();if(!b)return"";if(i===0&&$("cafeamanha").checked){b.setDate(b.getDate()+1)}return fmt(b)}
 function cafeInfo(){$("cafedata").textContent=$("cafeamanha").checked&&baseDate()?"(sairá "+dataTxt(0)+")":""}
 
-function label(p,i,t){const d=dataTxt(i);
-  return `<div class="pg"><div class="etq${t?' teste':''}">
-   <div class="lado"><div class="inv ac">ACOMPANHANTE</div>
+function label(p,i,t,v){const d=dataTxt(i),ext=typeof i==="string",nm=ext?i:MEALS[i];
+  const acTxt=v==="ac2"?"ACOMPANHANTE 2":v==="ac1"?"ACOMPANHANTE 1":"ACOMPANHANTE";
+  const acSide=ext?`<div class="lado"></div>`:`<div class="lado"><div class="inv ac">${acTxt}</div>
     <div class="s7">PACIENTE:</div><div class="l s8 b">${esc(p.nome)}</div>
     <div class="l s10 b keep">LEITO: ${lt(p)}</div>
-    <div class="s85 b">${MEALS[i]}<span class="dt">${d}</span></div></div>
+    <div class="s85 b">${nm}<span class="dt">${d}</span></div></div>`;
+  if(v==="ac2")return `<div class="pg"><div class="etq${t?' teste':''}">${acSide}<div class="vao"></div><div class="lado"></div></div></div>`;
+  return `<div class="pg"><div class="etq${t?' teste':''}">
+   ${acSide}
    <div class="vao"></div>
    <div class="lado"><div class="l s8 b">${esc(p.nome)}</div>
     <div class="l s75">DN: ${esc(p.dn)}</div>
     <div class="l s10 b keep">LEITO: ${lt(p)}</div>
     <div class="l s85 b">DIETA: ${esc(p.dieta||"NÃO INFORMADA")}</div>
     <div class="l inv s8">ALERGIA: ${esc(p.alergia||"NÃO INFORMADO")}</div>${obsOn(p,i)?`<div class="l inv s8">OBS: ${esc(p.obs)}</div>`:""}
-    <div class="s85 b">${MEALS[i]}<span class="dt">${d}</span></div></div></div></div>`}
+    <div class="s85 b">${nm}<span class="dt">${d}</span></div></div></div></div>`}
 
 function applyCfg(){
   const W=(+cfg.pw||110),ml=(+cfg.ml||0)+"mm";
@@ -295,13 +317,13 @@ function fit(){document.querySelectorAll("#preview .lado").forEach(el=>{
 
 function build(list,t){
   if(!list.length){$("preview").innerHTML="";$("count").textContent="Nenhum paciente marcado para essa refeição.";$("printarea").scrollIntoView({behavior:"smooth"});return}
-  $("preview").innerHTML=list.map(([p,i])=>label(p,i,t)).join("");
-  $("count").textContent=list.length+(list.length>1?" etiquetas":" etiqueta")+" (cada uma com o lado do acompanhante e o do paciente).";
+  $("preview").innerHTML=list.map(([p,i,v])=>label(p,i,t,v)).join("");
+  $("count").textContent=list.length+(list.length>1?" etiquetas.":" etiqueta.");
   fit();setTimeout(()=>window.print(),150);
 }
 $("printbtns").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const s=sorted();let list=[];
-  if(b.dataset.m==="all"){list=s.flatMap(p=>mealOrder().filter(i=>p.meals[i]).map(i=>[p,i]))}
-  else{const i=+b.dataset.m;s.forEach(p=>{if(p.meals[i])list.push([p,i])})}
+  if(b.dataset.m==="all"){list=s.flatMap(p=>mealOrder().filter(i=>p.meals[i]).flatMap(i=>exp(p,i)))}
+  else{const i=+b.dataset.m;s.forEach(p=>{if(p.meals[i])list.push(...exp(p,i))})}
   build(list)});
 
 (function(){const t=new Date();$("data").value=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`})();
@@ -345,7 +367,7 @@ $("mapa").onclick=()=>{
     h+=`<h3>${m} — ${dataTxt(i)} (${l.length})</h3>`;
     if(!l.length){h+=`<div class="vazio">Nenhum paciente.</div>`;return}
     h+=`<table><tr><th style="width:12mm">Leito</th><th>Paciente</th><th style="width:22mm">DN</th><th>Dieta</th><th>Alergias / intol.</th><th>Obs.</th><th class="ck">Conferido</th></tr>`+
-      l.map(p=>`<tr><td><b>${p.leito?esc(p.leito):'<span style="color:#a32d2d">sem leito</span>'}</b></td><td>${esc(p.nome)}</td><td>${esc(p.dn)}</td><td>${esc(p.dieta||"NÃO INFORMADA")}</td><td class="al">${esc(p.alergia||"NÃO INFORMADO")}</td><td>${obsOn(p,i)?esc(p.obs):""}</td><td class="ck">☐</td></tr>`).join("")+`</table>`});
+      l.map(p=>`<tr><td><b>${p.leito?esc(p.leito):'<span style="color:#a32d2d">sem leito</span>'}</b></td><td>${esc(p.nome)}${p.ac2?' <b style="white-space:nowrap">(2 AC)</b>':""}</td><td>${esc(p.dn)}</td><td>${esc(p.dieta||"NÃO INFORMADA")}</td><td class="al">${esc(p.alergia||"NÃO INFORMADO")}</td><td>${obsOn(p,i)?esc(p.obs):""}</td><td class="ck">☐</td></tr>`).join("")+`</table>`});
   $("maparea").innerHTML=h;
   const saved=dyn.textContent;
   dyn.textContent="@media print{@page{size:A4 portrait;margin:12mm}}";
